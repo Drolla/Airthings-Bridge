@@ -77,6 +77,13 @@ sudo -u airthings_bridge /opt/airthings_bridge/.venv/bin/airthings-bridge \
 
 Open the web page http://\<Raspberry Pi address\>:8080 in a browser.
 
+To use port 80 also from the command line, allow it for all users until the
+next reboot (permanently: add the setting to a file in `/etc/sysctl.d/`):
+
+```
+sudo sysctl net.ipv4.ip_unprivileged_port_start=80
+```
+
 ## Service
 
 The systemd service runs the bridge as user airthings_bridge, and may open
