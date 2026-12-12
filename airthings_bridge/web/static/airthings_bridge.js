@@ -40,22 +40,26 @@ function LoadTable(Meta,DivId) {
 	AjaxJsonGet("/data",function(JsonData) {
 		var jsonURL = window.location.origin+"/data";
 		var currentTime = JsonData["current_time"];
-		var devices = JsonData["devices"];
+		// Columns: the configured devices, also before they have been read
+		var devices = {};
+		Meta.devices.forEach(function (device) { devices[device.name] = {}; });
+		Object.assign(devices, JsonData["devices"]);
 
 		// Rows: the known measurements in their order, then the other values
+		var provided = [];
+		Meta.devices.forEach(function (device) { provided = provided.concat(device.values); });
+		provided.push("update_time");
+		for (var deviceName in devices) {
+			provided = provided.concat(Object.keys(devices[deviceName]));
+		}
 		var rows = [];
 		var titles = {};
 		Meta.measurements.forEach(function (measurement) {
-			rows.push(measurement.key);
 			titles[measurement.key] = MeasurementTitle(measurement);
+			if (provided.includes(measurement.key)) rows.push(measurement.key);
 		});
-		for (var deviceName in devices) {
-			for (var key in devices[deviceName]) {
-				if (!rows.includes(key)) rows.push(key);
-			}
-		}
-		rows = rows.filter(function (key) {
-			return Object.values(devices).some(function (values) { return key in values; });
+		provided.forEach(function (key) {
+			if (!rows.includes(key)) rows.push(key);
 		});
 
 		var innerHTML = "<table><thead><tr><td></td>";
@@ -140,8 +144,9 @@ function LoadGraphs(Meta,DivId) {
 // Matter status line. There is no response without Matter configuration.
 function LoadMatterStatus(DivId) {
 	AjaxJsonGet("/matter",function(State) {
-		document.getElementById(DivId).innerHTML = "Matter: " + (State.paired ?
-			"paired with "+State.controllers+" controller(s)" :
+		document.getElementById(DivId).innerHTML = "Matter: " + (
+			!State.ready ? "starting" :
+			State.paired ? "paired with "+State.controllers+" controller(s)" :
 			'not paired, <a href="matter.html">pair the bridge</a>');
 	});
 }
@@ -152,6 +157,11 @@ function LoadMatterPairing(DivId) {
 	function Update() {
 		AjaxJsonGet("/matter",function(State) {
 			var div = document.getElementById(DivId);
+			if (!State.ready) {
+				shownQr = null;
+				div.innerHTML = "<p>The Matter bridge is starting.</p>";
+				return;
+			}
 			if (State.paired) {
 				shownQr = null;
 				div.innerHTML = "<p>The bridge is paired with "+State.controllers+

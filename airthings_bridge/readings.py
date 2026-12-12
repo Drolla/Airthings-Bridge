@@ -38,10 +38,9 @@ class LiveState:
     def __init__(self) -> None:
         self._readings: dict[str, Reading] = {}
 
-    def update(self, cycle: Cycle) -> None:
-        """Take over the readings of a cycle."""
-        for reading in cycle.readings:
-            self._readings[reading.device] = reading
+    def update(self, reading: Reading) -> None:
+        """Take over the reading of a device."""
+        self._readings[reading.device] = reading
 
     def as_json(self) -> dict[str, Any]:
         """Return the current time and the latest device values (/data format)."""

@@ -266,7 +266,8 @@ class MatterBridge:
 
     def status(self) -> dict[str, Any]:
         """Return the pairing state (/matter format), with the codes while not paired."""
-        status: dict[str, Any] = {"paired": self._controllers > 0,
+        status: dict[str, Any] = {"ready": self._ready.is_set(),
+                                  "paired": self._controllers > 0,
                                   "controllers": self._controllers}
         if self._pairing is not None:
             status.update(self._pairing)

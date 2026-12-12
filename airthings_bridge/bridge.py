@@ -133,14 +133,8 @@ class Bridge:
                 config.matter, [(d.serial, d.name, self.model(d)) for d in self.devices])
             self._consumers.append(self.matter)
 
-        started = []
-        try:
-            for consumer in self._consumers:
-                await consumer.start()
-                started.append(consumer)
-        finally:
-            self._consumers = started
-
+        # The web UI is available while the consumers start (the Matter process
+        # takes a while on a Raspberry Pi)
         if config.port is not None:
             if config.developer:
                 logger.warning("Developer mode is enabled: The /eval HTTP request "
@@ -151,6 +145,14 @@ class Bridge:
                 self.matter.status if self.matter is not None else None)
             await self.web_server.start()
             logger.info("HTTP/Web server listening on port %s", self.web_server.port)
+
+        started = []
+        try:
+            for consumer in self._consumers:
+                await consumer.start()
+                started.append(consumer)
+        finally:
+            self._consumers = started
 
     async def _stop(self) -> None:
         if self.web_server is not None:
@@ -170,9 +172,13 @@ class Bridge:
             # has to be in chronological order)
             cycle_time -= config.data_retention
         while True:
-            cycle = Cycle(cycle_time, tuple([await self._read(device)
-                                             for device in self.devices]))
-            self.live.update(cycle)
+            readings = []
+            for device in self.devices:
+                reading = await self._read(device)
+                # Shown before the other devices are read
+                self.live.update(reading)
+                readings.append(reading)
+            cycle = Cycle(cycle_time, tuple(readings))
             for consumer in self._consumers:
                 try:
                     await consumer.handle(cycle)

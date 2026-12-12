@@ -121,6 +121,67 @@ def test_restart_reloads_the_log(tmp_path):
     assert (tmp_path / "log.csv").read_text().count("\n") > records
 
 
+def test_web_ui_available_while_the_consumers_start(tmp_path, monkeypatch):
+    from airthings_bridge.consumers.sensorlog import SensorLog
+
+    async def run():
+        release = asyncio.Event()
+        started = []
+
+        async def slow_start(self):
+            await release.wait()
+            started.append(self)
+
+        monkeypatch.setattr(SensorLog, "start", slow_start)
+        bridge = Bridge(_config(tmp_path))
+        task = asyncio.create_task(bridge.run())
+        try:
+            for _ in range(100):
+                await asyncio.sleep(0.01)
+                if bridge.web_server is not None and bridge.web_server.port != 0:
+                    break
+            url = f"http://127.0.0.1:{bridge.web_server.port}/meta"
+            async with aiohttp.ClientSession() as session, session.get(url) as response:
+                return response.status, list(started)
+        finally:
+            release.set()
+            bridge.stop()
+            await task
+
+    assert asyncio.run(run()) == (200, [])
+
+
+def test_devices_shown_before_the_cycle_ends(tmp_path, monkeypatch):
+    from airthings_bridge.emulation import EmulatedDevice
+
+    read = EmulatedDevice.read
+
+    async def run():
+        release = asyncio.Event()
+
+        async def slow_read(self, *args, **kwargs):
+            if self.name == "cellar":
+                await release.wait()
+            return await read(self, *args, **kwargs)
+
+        monkeypatch.setattr(EmulatedDevice, "read", slow_read)
+        bridge = Bridge(_config(tmp_path, csv=None))
+        task = asyncio.create_task(bridge.run())
+        try:
+            for _ in range(100):
+                await asyncio.sleep(0.01)
+                if bridge.live.as_json()["devices"]:
+                    break
+            await asyncio.sleep(0.05)
+            return list(bridge.live.as_json()["devices"])
+        finally:
+            release.set()
+            bridge.stop()
+            await task
+
+    assert asyncio.run(run()) == ["office"]
+
+
 def test_port_in_use(tmp_path):
     async def run():
         server = await asyncio.start_server(lambda r, w: None, port=0)
