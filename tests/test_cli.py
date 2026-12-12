@@ -43,6 +43,13 @@ def test_run_options():
         ["2930123456 office"], 8080, True, None)
 
 
+def test_run_log_level():
+    assert cli.parse_arguments(["--log-level", "info"]).log_level == "INFO"
+    assert cli.parse_arguments([]).log_level is None
+    with pytest.raises(SystemExit):
+        cli.parse_arguments(["--log-level", "loud"])
+
+
 def test_run_with_invalid_configuration():
     with pytest.raises(SystemExit, match="Invalid serial number"):
         cli.main(["123"])
