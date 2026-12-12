@@ -3,6 +3,13 @@
 All notable changes are documented in this file. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Added
+
+- Option `--log-level` of the `run` command, which sets the level of the
+  bridge loggers, see [Debugging](docs/debugging.md#logging).
+
 ## [2.0.0] - 2026-11-22
 
 The Wave Plus Bridge becomes the Airthings Bridge.

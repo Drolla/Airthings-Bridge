@@ -93,6 +93,17 @@ after the modules, e.g.:
 | `airthings_bridge.mail`                  | Mail sending |
 | `airthings_bridge.web.server`            | HTTP requests (CSV generation time) |
 
+`--log-level` sets the level of all bridge loggers for one run, without
+changing the other logging settings, e.g.:
+
+```
+airthings-bridge --config config.yaml --log-level info
+```
+
+The levels `warning` and `error` also suppress the print alerts, which are
+logged at level INFO. The levels of the handlers of a logging configuration
+still apply.
+
 `log` can also be a Python logging configuration (`logging.config`
 dictionary). This example corresponds to the default configuration with a
 log file; change the levels as needed:

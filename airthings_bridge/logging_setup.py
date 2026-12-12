@@ -39,3 +39,15 @@ def configure_logging(log: str | dict[str, Any] | None, verbose: bool = False,
         "root": {"level": "WARNING", "handlers": ["default"]},
         "loggers": loggers,
     })
+
+
+def set_log_level(level: str) -> None:
+    """Set the level of all bridge loggers, overriding the configuration.
+
+    Handlers are not changed, their levels still apply.
+    """
+    # Loggers with an own level wouldn't follow the package logger
+    for name in list(logging.root.manager.loggerDict):
+        if name.startswith("airthings_bridge."):
+            logging.getLogger(name).setLevel(logging.NOTSET)
+    logging.getLogger("airthings_bridge").setLevel(level)

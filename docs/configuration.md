@@ -11,6 +11,7 @@ The configuration is checked at the start; an error names the invalid key.
 ```
 airthings-bridge [run] [-h] [--config CONFIG] [--period PERIOD] [--port PORT]
                  [--csv CSV] [--data_retention DATA_RETENTION] [--log LOG]
+                 [--log-level {DEBUG,INFO,WARNING,ERROR}]
                  [--emulation] [--developer] [sn ...]
 
 positional arguments:
@@ -27,6 +28,9 @@ options:
   --data_retention DATA_RETENTION
                         Data retention time in seconds
   --log LOG             Log file. If not specified the stdout is used
+  --log-level {DEBUG,INFO,WARNING,ERROR}
+                        Level of all bridge loggers, overriding the logging
+                        configuration
   --emulation           Emulates the devices. This allows testing all other
                         features, like data logging, HTTP service, etc.
   --developer           Enables developer features, like the /eval HTTP

@@ -19,7 +19,7 @@ from airthings_bridge.airthings import AirthingsDevice, create_device, model_for
 from airthings_bridge.bridge import Bridge
 from airthings_bridge.config import Config, load_config
 from airthings_bridge.errors import BridgeError, ConfigError, DeviceError
-from airthings_bridge.logging_setup import configure_logging
+from airthings_bridge.logging_setup import configure_logging, set_log_level
 
 logger = logging.getLogger(__name__)
 
@@ -52,6 +52,9 @@ def parse_arguments(argv: list[str]) -> argparse.Namespace:
     run.add_argument("--csv", help="CSV file to store data")
     run.add_argument("--data_retention", type=int, help="Data retention time in seconds")
     run.add_argument("--log", help="Log file. If not specified the stdout is used")
+    run.add_argument(
+        "--log-level", type=str.upper, choices=("DEBUG", "INFO", "WARNING", "ERROR"),
+        help="Level of all bridge loggers, overriding the logging configuration")
     run.add_argument(
         "--emulation", action="store_true", default=None,
         help="""Emulates the devices. This allows testing all other features, like
@@ -120,11 +123,14 @@ def main(argv: list[str] | None = None) -> None:
         options = vars(args)
         del options["command"]
         file = options.pop("config")
+        log_level = options.pop("log_level")
         try:
             config = load_config(file, options)
         except ConfigError as err:
             sys.exit(f"Error: {err}")
         configure_logging(config.log, verbose=config.port is None, discovery=True)
+        if log_level:
+            set_log_level(log_level)
         try:
             with contextlib.suppress(KeyboardInterrupt):
                 # Matter runs a process, which excludes MQTT on Windows
