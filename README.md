@@ -53,6 +53,14 @@ Then open http://\<Raspberry Pi address\>:8080 in a browser. The
 [Installation](docs/installation.md) explains the permanent installation as
 service.
 
+Normal users can't open ports below 1024. To use port 80 (the default in the
+[configuration example](airthings_bridge.yaml)), allow it until the next
+reboot:
+
+```
+sudo sysctl net.ipv4.ip_unprivileged_port_start=80
+```
+
 ## Documentation
 
 * [Installation](docs/installation.md): Raspberry Pi, installation, service,
