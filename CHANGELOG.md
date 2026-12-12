@@ -9,6 +9,14 @@ All notable changes are documented in this file. The format follows
 
 - Option `--log-level` of the `run` command, which sets the level of the
   bridge loggers, see [Debugging](docs/debugging.md#logging).
+- `ready` in the `/matter` HTTP request. The web UI shows "Matter: starting"
+  until the Matter bridge process is ready.
+
+### Changed
+
+- The web UI is available sooner: the HTTP server starts before MQTT and
+  Matter, the table shows all devices also before they are read, and a device
+  shows its values as soon as it is read, not after all devices.
 
 ## [2.0.0] - 2026-11-22
 

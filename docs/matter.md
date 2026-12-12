@@ -150,10 +150,10 @@ controllers don't find the bridge. Run the bridge with Matter on Linux.
 
 ## Pairing
 
-The web UI shows the Matter status below the current data. While no
-controller is paired, its link opens the pairing page with the QR code and
-the manual pairing code. The bridge also logs them at its start, e.g. in the
-journal of the service:
+The web UI shows the Matter status below the current data ("starting" until
+the Matter bridge process is ready). While no controller is paired, its link
+opens the pairing page with the QR code and the manual pairing code. The
+bridge also logs them at its start, e.g. in the journal of the service:
 
 ```
 journalctl -u airthings_bridge | grep "pairing code"

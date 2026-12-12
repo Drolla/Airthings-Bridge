@@ -341,12 +341,14 @@ def test_log_levels(caplog):
 
 def test_status():
     bridge = matter.MatterBridge(CONFIG, DEVICES)
-    assert bridge.status() == {"paired": False, "controllers": 0}
+    assert bridge.status() == {"ready": False, "paired": False, "controllers": 0}
+    bridge._handle_message({"type": "ready"})
     bridge._handle_message({"type": "online", "fabrics": 0})
     bridge._handle_message({"type": "pairing", "manual": "123", "qr": "MT:A"})
-    assert bridge.status() == {"paired": False, "controllers": 0, "manual": "123", "qr": "MT:A"}
+    assert bridge.status() == {"ready": True, "paired": False, "controllers": 0,
+                               "manual": "123", "qr": "MT:A"}
     bridge._handle_message({"type": "fabrics", "fabrics": 1})
-    assert bridge.status() == {"paired": True, "controllers": 1}
+    assert bridge.status() == {"ready": True, "paired": True, "controllers": 1}
     # All controllers removed
     bridge._handle_message({"type": "fabrics", "fabrics": 0})
     bridge._handle_message({"type": "pairing", "manual": "123", "qr": "MT:A"})
@@ -387,6 +389,6 @@ def test_http_request(fake_node, tmp_path):
             await task
 
     state, headers = asyncio.run(run())
-    assert state == {"paired": False, "controllers": 0, "manual": "1234-567-8901",
-                     "qr": "MT:Y.K9"}
+    assert state == {"ready": True, "paired": False, "controllers": 0,
+                     "manual": "1234-567-8901", "qr": "MT:Y.K9"}
     assert "Access-Control-Allow-Origin" not in headers
