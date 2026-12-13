@@ -18,6 +18,8 @@ All notable changes are documented in this file. The format follows
 - The web UI is available sooner: the HTTP server starts before MQTT and
   Matter, the table shows all devices also before they are read, and a device
   shows its values as soon as it is read, not after all devices.
+- The devices are read while MQTT and Matter start, so the Matter bridge goes
+  online sooner. The consumers get the first readings once all have started.
 
 ### Fixed
 

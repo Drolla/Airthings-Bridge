@@ -151,6 +151,72 @@ def test_web_ui_available_while_the_consumers_start(tmp_path, monkeypatch):
     assert asyncio.run(run()) == (200, [])
 
 
+def test_devices_read_while_the_consumers_start(tmp_path, monkeypatch):
+    from airthings_bridge.consumers.sensorlog import SensorLog
+    from airthings_bridge.emulation import EmulatedDevice
+
+    handled = []
+
+    async def run():
+        release = asyncio.Event()
+        start, handle = SensorLog.start, SensorLog.handle
+
+        async def slow_start(self):
+            await release.wait()
+            await start(self)
+
+        async def recorded_handle(self, cycle):
+            handled.append(cycle)
+            await handle(self, cycle)
+
+        monkeypatch.setattr(SensorLog, "start", slow_start)
+        monkeypatch.setattr(SensorLog, "handle", recorded_handle)
+        # Emulated devices without emulation mode, which would pre-fill the log
+        bridge = Bridge(_config(tmp_path, emulation=False))
+        bridge.devices = [EmulatedDevice(type(d), d.serial, d.name) for d in bridge.devices]
+        task = asyncio.create_task(bridge.run())
+        try:
+            for _ in range(100):
+                await asyncio.sleep(0.01)
+                if len(bridge.live.as_json()["devices"]) == 2:
+                    break
+            read_before_start = list(bridge.live.as_json()["devices"])
+            await asyncio.sleep(0.05)
+            handled_before_start = len(handled)
+            release.set()
+            for _ in range(100):
+                await asyncio.sleep(0.01)
+                if handled:
+                    break
+            return read_before_start, handled_before_start
+        finally:
+            release.set()
+            bridge.stop()
+            await task
+
+    assert asyncio.run(run()) == (["office", "cellar"], 0)
+    assert len(handled) == 1
+    assert [reading.device for reading in handled[0].readings] == ["office", "cellar"]
+
+
+def test_consumer_start_error_stops_the_polling(tmp_path, monkeypatch):
+    from airthings_bridge.consumers.sensorlog import SensorLog
+    from airthings_bridge.errors import BridgeError
+
+    async def failing_start(self):
+        await asyncio.sleep(0.05)
+        raise BridgeError("start failed")
+
+    monkeypatch.setattr(SensorLog, "start", failing_start)
+
+    async def run():
+        with pytest.raises(BridgeError, match="start failed"):
+            await Bridge(_config(tmp_path)).run()
+        assert [t for t in asyncio.all_tasks() if t is not asyncio.current_task()] == []
+
+    asyncio.run(run())
+
+
 def test_devices_shown_before_the_cycle_ends(tmp_path, monkeypatch):
     from airthings_bridge.emulation import EmulatedDevice
 
