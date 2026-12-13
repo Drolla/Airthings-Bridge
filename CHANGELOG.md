@@ -7,8 +7,9 @@ All notable changes are documented in this file. The format follows
 
 ### Added
 
-- Option `--log-level` of the `run` command, which sets the level of the
-  bridge loggers, see [Debugging](docs/debugging.md#logging).
+- Configuration key `log_level` and option `--log-level` of the `run`
+  command, which set the level of the bridge loggers, see
+  [Debugging](docs/debugging.md#logging).
 - `ready` in the `/matter` HTTP request. The web UI shows "Matter: starting"
   until the Matter bridge process is ready.
 

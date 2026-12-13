@@ -23,6 +23,9 @@ port: 80
 # docs/debugging.md#logging
 log: /var/log/airthings_bridge/airthings_bridge.log
 
+# Level of all bridge loggers (optional): debug, info, warning or error
+# log_level: info
+
 
 ######## CSV file and graphs ########
 

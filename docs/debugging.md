@@ -93,8 +93,15 @@ after the modules, e.g.:
 | `airthings_bridge.mail`                  | Mail sending |
 | `airthings_bridge.web.server`            | HTTP requests (CSV generation time) |
 
-`--log-level` sets the level of all bridge loggers for one run, without
-changing the other logging settings, e.g.:
+`log_level` sets the level of all bridge loggers, without changing the other
+logging settings, e.g.:
+
+```
+log: /var/log/airthings_bridge/airthings_bridge.log
+log_level: info
+```
+
+`--log-level` does the same for one run, and overrides `log_level`:
 
 ```
 airthings-bridge --config config.yaml --log-level info
