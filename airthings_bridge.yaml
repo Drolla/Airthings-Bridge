@@ -20,10 +20,8 @@ retry_delay: 1
 port: 80
 
 # Log file (optional, default: stdout), or a logging configuration, see
-# docs/debugging.md#logging
+# docs/debugging.md#logging. Optional level (debug, info, warning or error).
 log: /var/log/airthings_bridge/airthings_bridge.log
-
-# Level of all bridge loggers (optional): debug, info, warning or error
 # log_level: info
 
 
