@@ -54,14 +54,22 @@ def test_signal_doesnt_stop_the_process(tmp_path, caplog):
         "sn": ["2930123456, office"], "emulation": True, "period": 1,
         "matter": {"storage": str(tmp_path), "port": 5598, "node": NODE}})
 
+    before_stop = []
+
+    def stop(bridge):
+        before_stop.extend(r.getMessage() for r in caplog.records)
+        bridge.stop()
+
     async def run():
         bridge = Bridge(config)
         loop = asyncio.get_running_loop()
         loop.call_later(3, lambda: bridge.matter._process.send_signal(signal.SIGTERM))
-        loop.call_later(5, bridge.stop)
+        loop.call_later(5, stop, bridge)
         await bridge.run()
 
     asyncio.run(run())
+    # matter.js logs "Shutting down" also when the bridge stops the node
+    assert "Matter bridge online, 0 paired controller(s)" in before_stop
+    assert not any("offline" in m or "Shutting down" in m for m in before_stop)
     messages = [r.getMessage() for r in caplog.records]
-    assert not any("Shutting down" in m or "not closed" in m for m in messages)
-    assert not any("Restart" in m for m in messages)
+    assert not any("not closed" in m or "Restart" in m for m in messages)
