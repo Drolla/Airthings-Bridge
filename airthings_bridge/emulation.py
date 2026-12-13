@@ -52,6 +52,7 @@ class EmulatedDevice:
         self._sensors = {key: EmulatedSensor(*RANGES.get(key, RADON_RANGE))
                          for key in model.value_keys()}
 
-    async def read(self, retries: int = 3, retry_delay: float = 1.0) -> dict[str, float]:
+    async def read(self, retries: int = 3, retry_delay: float = 1.0,
+                   quiet: bool = False) -> dict[str, float]:
         """Return the next emulated values."""
         return {key: sensor.get() for key, sensor in self._sensors.items()}

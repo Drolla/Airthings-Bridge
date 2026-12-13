@@ -28,6 +28,78 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
+UNREACHABLE_AFTER = 5  # Failed readings in a row
+UNREACHABLE_READ_INTERVAL = 30 * 60  # Seconds
+UNREACHABLE_REMINDER_INTERVAL = 24 * 3600  # Seconds
+
+
+class Availability:
+    """Availability of a device, which limits the reads and log messages if it's unreachable.
+
+    A device is unreachable after UNREACHABLE_AFTER failed readings in a row,
+    e.g. with an empty battery. It's then read only every
+    UNREACHABLE_READ_INTERVAL seconds. Its failures are logged as debug
+    messages, with a daily reminder.
+    """
+
+    def __init__(self, name: str):
+        self.name = name
+        self.failures = 0
+        self._since = 0.0  # Time of the first failure
+        self._next_read = 0.0
+        self._reminded = 0.0
+
+    @property
+    def unreachable(self) -> bool:
+        """Whether the device is unreachable."""
+        return self.failures >= UNREACHABLE_AFTER
+
+    def due(self, now: float) -> bool:
+        """Return whether the device is to be read."""
+        return not self.unreachable or now >= self._next_read
+
+    def failed(self, error: DeviceError, now: float) -> None:
+        """Register and log a failed reading."""
+        if self.failures == 0:
+            self._since = now
+        self.failures += 1
+        if self.failures < UNREACHABLE_AFTER:
+            logger.error("%s", error)
+        elif self.failures == UNREACHABLE_AFTER:
+            logger.error("%s", error)
+            logger.warning("Device %s unreachable since %s: read every %d min, failures logged "
+                           "as debug messages", self.name, _local_time(self._since),
+                           UNREACHABLE_READ_INTERVAL // 60)
+            self._reminded = now
+        else:
+            logger.debug("%s", error)
+            if now - self._reminded >= UNREACHABLE_REMINDER_INTERVAL:
+                logger.warning("Device %s still unreachable since %s", self.name,
+                               _local_time(self._since))
+                self._reminded = now
+        if self.unreachable:
+            self._next_read = now + UNREACHABLE_READ_INTERVAL
+
+    def succeeded(self, now: float) -> None:
+        """Register a successful reading."""
+        if self.unreachable:
+            # Same level as the message of the unreachable device
+            logger.warning("Device %s reachable again after %s", self.name,
+                           _duration(now - self._since))
+        self.failures = 0
+
+
+def _local_time(timestamp: float) -> str:
+    return time.strftime("%Y-%m-%d %H:%M", time.localtime(timestamp))
+
+
+def _duration(seconds: float) -> str:
+    days, minutes = divmod(round(seconds / 60), 24 * 60)
+    hours, minutes = divmod(minutes, 60)
+    parts = [f"{days} d" if days else "", f"{hours} h" if hours else "",
+             f"{minutes} min" if minutes or not (days or hours) else ""]
+    return " ".join(part for part in parts if part)
+
 
 class Bridge:
     """Airthings Bridge: devices, consumers and web server of a configuration."""
@@ -40,6 +112,7 @@ class Bridge:
         self.web_server: WebServer | None = None
         self._consumers: list[Consumer] = []
         self._consumers_started = asyncio.Event()
+        self._availability: dict[str, Availability] = {}
         self._stopping = asyncio.Event()
 
         self.devices: list[AirthingsDevice | EmulatedDevice] = []
@@ -47,6 +120,7 @@ class Bridge:
             device = create_device(device_config.serial, device_config.name)
             self.devices.append(EmulatedDevice(type(device), device.serial, device.name)
                                 if config.emulation else device)
+            self._availability[device.name] = Availability(device.name)
 
     @staticmethod
     def model(device: AirthingsDevice | EmulatedDevice) -> type[AirthingsDevice]:
@@ -196,11 +270,16 @@ class Bridge:
     async def _read(self, device: AirthingsDevice | EmulatedDevice) -> Reading:
         # Devices are read one after the other, BLE adapters handle a single
         # connection best
+        availability = self._availability[device.name]
+        if not availability.due(time.time()):
+            return Reading(device.name, {})
         logger.debug("Reading sensor data for device %s", device.name)
         try:
-            values = await device.read(self.config.retries, self.config.retry_delay)
+            values = await device.read(self.config.retries, self.config.retry_delay,
+                                       quiet=availability.unreachable)
         except DeviceError as err:
-            logger.error("%s", err)
+            availability.failed(err, time.time())
             return Reading(device.name, {})
+        availability.succeeded(time.time())
         logger.debug("  -> %s", values)
         return Reading(device.name, values, time.time())

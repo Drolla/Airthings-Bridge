@@ -39,6 +39,10 @@ Without a stable communication, it doesn't make sense to run the bridge.
 Frequent root causes are a disabled Bluetooth interface, a device out of
 range, or a wrong serial number.
 
+After 5 failed readings in a row (e.g. empty battery), a device is read only
+every 30 minutes, and its failures are logged as debug messages. Warnings
+report the change, a daily reminder, and the recovery.
+
 ## Mail and MQTT
 
 Send a test mail with the SMTP server of the configuration file:

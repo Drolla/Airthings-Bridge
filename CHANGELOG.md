@@ -20,6 +20,10 @@ All notable changes are documented in this file. The format follows
   shows its values as soon as it is read, not after all devices.
 - The devices are read while MQTT and Matter start, so the Matter bridge goes
   online sooner. The consumers get the first readings once all have started.
+- A device that couldn't be read 5 times in a row is read only every 30
+  minutes, and its failures are logged as debug messages, with a daily
+  reminder. See
+  [Debugging](docs/debugging.md#device-communication).
 
 ### Fixed
 

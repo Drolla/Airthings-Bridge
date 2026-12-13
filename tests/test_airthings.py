@@ -4,6 +4,7 @@ The byte vectors are taken from the airthings-ble tests.
 """
 
 import asyncio
+import logging
 import struct
 from unittest import mock
 
@@ -196,6 +197,14 @@ def test_command_response_is_cached():
 def test_unknown_device_raises_after_retries():
     with pytest.raises(DeviceError, match="Failed to communicate"):
         _read(WavePlus("2930000000"), retries=2)
+
+
+def test_quiet_read_logs_debug_messages(caplog):
+    caplog.set_level(logging.DEBUG, logger=common.logger.name)
+    with pytest.raises(DeviceError):
+        asyncio.run(WavePlus("2930000000").read(retries=1, retry_delay=0, quiet=True))
+    failures = [r for r in caplog.records if "Failed to communicate" in r.getMessage()]
+    assert [r.levelno for r in failures] == [logging.DEBUG] * 2
 
 
 def test_incomplete_response_raises_after_retries():
