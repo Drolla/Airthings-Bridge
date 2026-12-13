@@ -147,10 +147,13 @@ def test_cluster_state_battery(battery, level, replace):
 
 # Emulated bridge.mjs. It logs the received messages to FAKE_LOG, and behaves
 # according to FAKE_MODE: fail (end at the start), noready, crash (at the first
-# update of the test) or hang (ignore stop).
+# update of the test) or hang (ignore stop). FAKE_FABRICS is the number of
+# paired controllers.
 FAKE_NODE = """
 import json, os, sys
 mode = os.environ.get("FAKE_MODE", "")
+fabrics = int(os.environ.get("FAKE_FABRICS", "0"))
+pairing = json.dumps({"type": "pairing", "manual": "1234-567-8901", "qr": "MT:Y.K9"})
 if mode == "fail":
     print("2026-11-07 10:00:00.000 ERROR    ServerNode  Port in use", file=sys.stderr)
     print("    at listen", file=sys.stderr, flush=True)
@@ -169,9 +172,11 @@ for line in sys.stdin:
         if mode == "crash" and not os.path.exists(crashed):
             open(crashed, "w").close()
             sys.exit(1)
-        print(json.dumps({"type": "online", "fabrics": 0}), flush=True)
-        print(json.dumps({"type": "pairing", "manual": "1234-567-8901", "qr": "MT:Y.K9"}),
-              flush=True)
+        print(json.dumps({"type": "online", "fabrics": fabrics}), flush=True)
+        if not fabrics:
+            print(pairing, flush=True)
+    elif message["type"] == "open-pairing":
+        print(pairing, flush=True)
     elif message["type"] == "stop" and mode != "hang":
         sys.exit(0)
 """
@@ -355,6 +360,24 @@ def test_status():
     assert bridge.status()["qr"] == "MT:A"
 
 
+def test_status_with_pairing_for_a_further_controller(monkeypatch):
+    now = 1000.0
+    monkeypatch.setattr(matter.time, "monotonic", lambda: now)
+    bridge = matter.MatterBridge(CONFIG, DEVICES)
+    bridge._handle_message({"type": "ready"})
+    bridge._handle_message({"type": "online", "fabrics": 1})
+    assert "qr" not in bridge.status()
+    bridge._handle_message({"type": "pairing", "manual": "123", "qr": "MT:A"})
+    assert bridge.status()["qr"] == "MT:A"
+    # Closed after the timeout of matter.js
+    now += matter.MatterBridge.PAIRING_WINDOW
+    assert "qr" not in bridge.status()
+    # Closed after a further controller paired
+    bridge._handle_message({"type": "pairing", "manual": "123", "qr": "MT:A"})
+    bridge._handle_message({"type": "fabrics", "fabrics": 2})
+    assert bridge.status() == {"ready": True, "paired": True, "controllers": 2}
+
+
 def test_handle_while_not_ready(caplog):
     asyncio.run(matter.MatterBridge(CONFIG, DEVICES).handle(CYCLE))
     assert "not ready, sensor data not passed" in caplog.text
@@ -392,3 +415,49 @@ def test_http_request(fake_node, tmp_path):
     assert state == {"ready": True, "paired": False, "controllers": 0,
                      "manual": "1234-567-8901", "qr": "MT:Y.K9"}
     assert "Access-Control-Allow-Origin" not in headers
+
+
+def test_pairing_request_for_a_further_controller(fake_node, tmp_path, monkeypatch):
+    monkeypatch.setenv("FAKE_FABRICS", "1")
+
+    async def run():
+        bridge = Bridge(build_config({"sn": ["2930123456, office"], "emulation": True,
+                                      "port": 0, "matter": {"storage": str(tmp_path)}}))
+        task = asyncio.create_task(bridge.run())
+        try:
+            for _ in range(100):
+                await asyncio.sleep(0.05)
+                if bridge.web_server is not None and bridge.matter.status()["paired"]:
+                    break
+            url = f"http://127.0.0.1:{bridge.web_server.port}/matter"
+            async with aiohttp.ClientSession() as session:
+                async with session.get(url) as response:
+                    before = await response.json()
+                async with session.get(url + "/pairing") as response:
+                    get_status = response.status
+                async with session.post(url + "/pairing") as response:
+                    return before, get_status, await response.json(), response.headers
+        finally:
+            bridge.stop()
+            await task
+
+    before, get_status, state, headers = asyncio.run(run())
+    assert before == {"ready": True, "paired": True, "controllers": 1}
+    assert get_status == 405  # Only by POST
+    assert state == {"ready": True, "paired": True, "controllers": 1,
+                     "manual": "1234-567-8901", "qr": "MT:Y.K9"}
+    assert "Access-Control-Allow-Origin" not in headers
+    assert "open-pairing" in [m["type"] for m in fake_node()]
+
+
+def test_no_pairing_request_while_not_paired(fake_node, tmp_path):
+    async def run():
+        bridge = matter.MatterBridge(CONFIG, DEVICES)
+        await bridge.start()
+        try:
+            await bridge.open_pairing()
+        finally:
+            await bridge.stop()
+
+    asyncio.run(run())
+    assert "open-pairing" not in [m["type"] for m in fake_node()]

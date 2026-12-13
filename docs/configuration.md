@@ -195,7 +195,8 @@ matter:
 | `/data`              | Current values of all devices (JSON)                               |
 | `/csv`               | Logged data (CSV), selected by glob patterns separated by `;` (`/csv?*:temp*;*:hum*`) or by a regular expression (`/csv?re=office:.*`) |
 | `/meta`              | Measurements and devices (JSON), used by the web UI                |
-| `/matter`            | Matter pairing state (JSON), if Matter is configured: `ready` (the Matter bridge process is ready), `paired`, `controllers`, and the codes `manual` and `qr` while not paired |
+| `/matter`            | Matter pairing state (JSON), if Matter is configured: `ready` (the Matter bridge process is ready), `paired`, `controllers`, and the codes `manual` and `qr` while the pairing is open |
+| `/matter/pairing`    | POST only: opens the pairing for a further controller for 15 minutes, and returns the Matter pairing state |
 | `/eval?<expression>` | Developer mode only: result of a Python expression                 |
 
 `/data` response (times in seconds since epoch):
