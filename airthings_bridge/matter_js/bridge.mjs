@@ -6,7 +6,8 @@
 // file, and for a DISCLAIMER OF ALL WARRANTIES.
 //
 // Reads JSON lines on stdin: "init" (storage, port, pairing data, endpoints),
-// "update" (cluster states by endpoint ID) and "stop". Writes JSON lines on
+// "update" (cluster states by endpoint ID), "open-pairing" (pairing window for
+// a further controller) and "stop". Writes JSON lines on
 // stdout: "ready" (endpoints created), "online", "pairing" and "fabrics". Logs
 // to stderr. The node goes online with the first update, so that the
 // controllers don't get the placeholder values of the endpoints.
@@ -148,6 +149,14 @@ async function update({ states }) {
     }
 }
 
+// A paired node accepts a further controller only within a pairing window,
+// which matter.js closes after 15 minutes
+async function openPairing() {
+    if (!server?.lifecycle.isOnline || !server.lifecycle.isCommissioned) return;
+    await server.act(agent => agent.commissioning.enterCommissionableMode());
+    sendPairing();
+}
+
 async function stop() {
     await server?.close();
     process.exit(0);
@@ -167,6 +176,8 @@ lines.on("line", line => {
             });
         } else if (message.type === "update") {
             await update(message);
+        } else if (message.type === "open-pairing") {
+            await openPairing();
         } else if (message.type === "stop") {
             await stop();
         }

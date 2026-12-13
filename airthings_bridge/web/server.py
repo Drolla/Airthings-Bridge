@@ -10,7 +10,7 @@ import html
 import logging
 import time
 import urllib.parse
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -34,6 +34,8 @@ class WebServer:
        * /data: Current sensor data in JSON format
        * /meta: Measurements and devices in JSON format, for the web UI
        * /matter: Matter pairing state in JSON format, if Matter is configured
+       * POST /matter/pairing: Opens the Matter pairing for a further
+         controller, and returns the pairing state
        * /csv: Sensor data history in CSV format, selected by glob patterns
          separated by ';' (/csv?*:temp*;*:hum*) or by a regular expression
          (/csv?re=...)
@@ -45,7 +47,8 @@ class WebServer:
     def __init__(self, port: int, live: LiveState, meta: dict[str, Any],
                  sensor_log: "SensorLog | None", decimations: list[tuple[float, int]],
                  developer: bool = False, eval_namespace: dict[str, Any] | None = None,
-                 matter: Callable[[], dict[str, Any]] | None = None):
+                 matter: Callable[[], dict[str, Any]] | None = None,
+                 open_matter_pairing: Callable[[], Awaitable[None]] | None = None):
         self._port = port
         self._live = live
         self._meta = meta
@@ -53,6 +56,7 @@ class WebServer:
         self._decimations = decimations
         self._eval_namespace = eval_namespace or {}
         self._matter = matter
+        self._open_matter_pairing = open_matter_pairing
         self._runner: web.AppRunner | None = None
 
         app = web.Application()
@@ -63,6 +67,9 @@ class WebServer:
             app.router.add_get("/csv", self._csv)
         if matter is not None:
             app.router.add_get("/matter", self._matter_state)
+        if matter is not None and open_matter_pairing is not None:
+            # POST, as a page load or a link of another website mustn't open it
+            app.router.add_post("/matter/pairing", self._matter_pairing)
         app.router.add_static("/ui/", UI_DIR)
         if developer:
             app.router.add_get("/eval", self._eval)
@@ -97,7 +104,7 @@ class WebServer:
     @staticmethod
     async def _allow_cors(request: web.Request, response: web.StreamResponse) -> None:
         # Not for the pairing codes, which other websites shouldn't read
-        if request.path != "/matter":
+        if not request.path.startswith("/matter"):
             response.headers["Access-Control-Allow-Origin"] = "*"
 
     async def _root(self, request: web.Request) -> web.Response:
@@ -111,6 +118,11 @@ class WebServer:
 
     async def _matter_state(self, request: web.Request) -> web.Response:
         assert self._matter is not None
+        return web.json_response(self._matter())
+
+    async def _matter_pairing(self, request: web.Request) -> web.Response:
+        assert self._matter is not None and self._open_matter_pairing is not None
+        await self._open_matter_pairing()
         return web.json_response(self._matter())
 
     async def _csv(self, request: web.Request) -> web.Response:

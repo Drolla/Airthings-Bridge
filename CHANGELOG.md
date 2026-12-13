@@ -12,6 +12,9 @@ All notable changes are documented in this file. The format follows
   [Debugging](docs/debugging.md#logging).
 - `ready` in the `/matter` HTTP request. The web UI shows "Matter: starting"
   until the Matter bridge process is ready.
+- Pairing of further Matter controllers from the web UI: the link "add a
+  controller" opens the pairing for 15 minutes (POST `/matter/pairing`), see
+  [Matter](docs/matter.md#pairing).
 
 ### Changed
 

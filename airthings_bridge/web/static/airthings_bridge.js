@@ -146,15 +146,21 @@ function LoadMatterStatus(DivId) {
 	AjaxJsonGet("/matter",function(State) {
 		document.getElementById(DivId).innerHTML = "Matter: " + (
 			!State.ready ? "starting" :
-			State.paired ? "paired with "+State.controllers+" controller(s)" :
+			State.paired ? "paired with "+State.controllers+
+				' controller(s), <a href="matter.html">add a controller</a>' :
 			'not paired, <a href="matter.html">pair the bridge</a>');
 	});
 }
 
-// Matter pairing page: QR code and manual pairing code while not paired
+// Matter pairing page: QR code and manual pairing code while the pairing is
+// open. A paired bridge opens the pairing for a further controller when the
+// page is loaded.
 function LoadMatterPairing(DivId) {
 	var shownQr = null;
+	var opened = false;
+	var opening = false;
 	function Update() {
+		if (opening) return;
 		AjaxJsonGet("/matter",function(State) {
 			var div = document.getElementById(DivId);
 			if (!State.ready) {
@@ -162,20 +168,33 @@ function LoadMatterPairing(DivId) {
 				div.innerHTML = "<p>The Matter bridge is starting.</p>";
 				return;
 			}
-			if (State.paired) {
+			if (State.paired && !opened) {
+				opened = opening = true;
 				shownQr = null;
-				div.innerHTML = "<p>The bridge is paired with "+State.controllers+
-					" Matter controller(s). Further controllers are added with a pairing code " +
-					"of a paired controller.</p>";
+				div.innerHTML = "<p>Opening the pairing for a further controller ...</p>";
+				var xHttp = new XMLHttpRequest();
+				xHttp.onloadend = function() { opening = false; Update(); };
+				xHttp.open("POST","/matter/pairing",true);
+				xHttp.send(null);
 				return;
 			}
-			if (!State.qr || State.qr==shownQr) return;
+			if (!State.qr) {
+				shownQr = null;
+				div.innerHTML = "<p>The bridge is paired with "+State.controllers+
+					" Matter controller(s). Reload this page to open the pairing for a further " +
+					"controller.</p>";
+				return;
+			}
+			if (State.qr==shownQr) return;
 			shownQr = State.qr;
 			var qr = qrcode(0,"M");
 			qr.addData(State.qr);
 			qr.make();
 			div.innerHTML =
-				"<p>Add the bridge to a Matter controller (e.g. Google Home, Apple Home) " +
+				(State.paired ?
+					"<p>The bridge is paired with "+State.controllers+" Matter controller(s). " +
+					"Add a further controller within 15 minutes " :
+					"<p>Add the bridge to a Matter controller (e.g. Google Home, Apple Home) ") +
 				"with the QR code or the manual pairing code.</p>" +
 				qr.createSvgTag(DisplayType=="Mobile" ? 10 : 6, 24) +
 				"<p>Manual pairing code: <b>"+EscapeHtml(State.manual)+"</b></p>";

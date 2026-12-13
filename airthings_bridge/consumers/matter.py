@@ -14,6 +14,7 @@ import os
 import re
 import shutil
 import sys
+import time
 from pathlib import Path
 from typing import Any
 
@@ -209,6 +210,8 @@ class MatterBridge:
     """
 
     START_TIMEOUT = 60  # matter.js starts slowly on a Raspberry Pi Zero
+    PAIRING_WINDOW = 15 * 60  # Pairing window of matter.js for a further controller
+    PAIRING_OPEN_TIMEOUT = 10
     RESTART_DELAY = 10
     STOP_TIMEOUT = 10
 
@@ -224,7 +227,9 @@ class MatterBridge:
         self._process: asyncio.subprocess.Process | None = None
         self._ready = asyncio.Event()
         self._controllers = 0
-        self._pairing: dict[str, str] | None = None  # Pairing codes while not paired
+        self._pairing: dict[str, str] | None = None  # Pairing codes
+        self._pairing_end = 0.0  # End of the pairing window for a further controller
+        self._pairing_opened = asyncio.Event()
         self._started = False
         self._stopping = False
         self._supervisor: asyncio.Task[None] | None = None
@@ -255,23 +260,42 @@ class MatterBridge:
             self._ready.set()
         elif kind in ("online", "fabrics"):
             self._controllers = int(message.get("fabrics") or 0)
-            if self._controllers:
-                self._pairing = None
+            if kind == "fabrics":
+                self._pairing_end = 0.0  # matter.js closes the window after a pairing
             logger.info("Matter bridge %s, %s paired controller(s)",
                         "online" if kind == "online" else "pairings changed", self._controllers)
         elif kind == "pairing":
             self._pairing = {"manual": str(message.get("manual")), "qr": str(message.get("qr"))}
-            logger.warning("Matter bridge not paired. Manual pairing code: %s, QR code content: %s",
-                           self._pairing["manual"], self._pairing["qr"])
+            if self._controllers:
+                self._pairing_end = time.monotonic() + self.PAIRING_WINDOW
+                self._pairing_opened.set()
+                logger.info("Matter pairing open for %d min for a further controller",
+                            self.PAIRING_WINDOW // 60)
+            else:
+                logger.warning("Matter bridge not paired. Manual pairing code: %s, "
+                               "QR code content: %s", self._pairing["manual"], self._pairing["qr"])
 
     def status(self) -> dict[str, Any]:
-        """Return the pairing state (/matter format), with the codes while not paired."""
+        """Return the pairing state (/matter format), with the codes while pairing is open."""
         status: dict[str, Any] = {"ready": self._ready.is_set(),
                                   "paired": self._controllers > 0,
                                   "controllers": self._controllers}
-        if self._pairing is not None:
+        pairing_open = not self._controllers or time.monotonic() < self._pairing_end
+        if self._pairing is not None and pairing_open:
             status.update(self._pairing)
         return status
+
+    async def open_pairing(self) -> None:
+        """Open a pairing window for a further controller, if the bridge is paired.
+
+        Waits until the bridge process has opened it, at most PAIRING_OPEN_TIMEOUT seconds.
+        """
+        process = self._process
+        if process is not None and self._ready.is_set() and self._controllers:
+            self._pairing_opened.clear()
+            await self._send(process, {"type": "open-pairing"})
+            with contextlib.suppress(TimeoutError):
+                await asyncio.wait_for(self._pairing_opened.wait(), self.PAIRING_OPEN_TIMEOUT)
 
     async def _read_stdout(self, stream: asyncio.StreamReader) -> None:
         async for line in stream:
@@ -323,6 +347,7 @@ class MatterBridge:
         finally:
             self._process = None
             self._ready.clear()
+            self._pairing_end = 0.0
             if process.returncode is None:
                 process.kill()
                 await process.wait()

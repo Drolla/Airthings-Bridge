@@ -168,8 +168,9 @@ pairing code is generated at the first start and stays the same; `passcode`
 and `discriminator` set it explicitly.
 
 Like the code on the label of a Matter device, the pairing code allows
-anybody in the local network to pair the bridge as long as it isn't paired.
-It isn't shown anymore after the first pairing.
+anybody in the local network to pair the bridge while its pairing is open:
+as long as it isn't paired, and for 15 minutes after the pairing page was
+opened for a further controller.
 
 The bridge is not certified, and uses the Matter test vendor ID (0xFFF1,
 product ID 0x8000):
@@ -183,10 +184,11 @@ product ID 0x8000):
 * **Home Assistant**: Matter integration, add the device with the Home
   Assistant companion app.
 
-Further controllers are added with a pairing code of a paired controller
-(e.g. "Linked Matter apps & services" in the device settings of Google
-Home, "Turn on pairing mode" in Apple Home), as the pairing code is no
-longer logged.
+Further controllers are added with the link "add a controller" in the web
+UI: the pairing page then opens the pairing for 15 minutes and shows the
+codes. Alternatively, a paired controller provides a pairing code (e.g.
+"Linked Matter apps & services" in the device settings of Google Home,
+"Turn on pairing mode" in Apple Home).
 
 ## Troubleshooting
 

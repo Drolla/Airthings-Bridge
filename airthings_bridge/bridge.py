@@ -218,7 +218,8 @@ class Bridge:
             self.web_server = WebServer(
                 config.port, self.live, self.meta(), self.sensor_log,
                 list(config.graph_decimations), config.developer, {"bridge": self},
-                self.matter.status if self.matter is not None else None)
+                self.matter.status if self.matter is not None else None,
+                self.matter.open_pairing if self.matter is not None else None)
             await self.web_server.start()
             logger.info("HTTP/Web server listening on port %s", self.web_server.port)
 
