@@ -18,9 +18,9 @@ All notable changes are documented in this file. The format follows
 - The web UI is available sooner: the HTTP server starts before MQTT and
   Matter, the table shows all devices also before they are read, and a device
   shows its values as soon as it is read, not after all devices.
-- A device that couldn't be read 3 times in a row is read only every 30
-  minutes, with a single attempt, and its failures are logged as debug
-  messages, with a daily reminder. See
+- A device that couldn't be read 5 times in a row is read only every 30
+  minutes, and its failures are logged as debug messages, with a daily
+  reminder. See
   [Debugging](docs/debugging.md#device-communication).
 
 ## [2.0.0] - 2026-11-22

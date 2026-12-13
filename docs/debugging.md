@@ -39,11 +39,11 @@ Without a stable communication, it doesn't make sense to run the bridge.
 Frequent root causes are a disabled Bluetooth interface, a device out of
 range, or a wrong serial number.
 
-A device that couldn't be read 3 times in a row, e.g. with an empty battery,
-is unreachable. The bridge then reads it only every 30 minutes, with a single
-attempt, and logs its failures as debug messages. Warnings tell when the
-device became unreachable, once a day that it's still unreachable, and when
-it's reachable again:
+A device that couldn't be read 5 times in a row, e.g. with an empty battery,
+is unreachable. The bridge then reads it only every 30 minutes, and logs its
+failures as debug messages. Warnings tell when the device became
+unreachable, once a day that it's still unreachable, and when it's reachable
+again:
 
 ```
 [  ERROR] - Failed to communicate with device 2930016073/cellar_room_old

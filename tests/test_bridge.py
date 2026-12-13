@@ -36,10 +36,10 @@ def test_availability(caplog):
     availability = Availability("office")
     now = 1000.0
     # Short failures are logged as errors
-    for _ in range(2):
+    for _ in range(4):
         availability.failed(ERROR, now)
         now += 2 * MINUTE
-    assert _messages(caplog) == [("ERROR", str(ERROR))] * 2
+    assert _messages(caplog) == [("ERROR", str(ERROR))] * 4
     assert availability.due(now) and not availability.unreachable
 
     availability.failed(ERROR, now)
@@ -93,10 +93,10 @@ def test_reading_of_an_unreachable_device(monkeypatch):
     async def cycle():
         return await bridge._read(device)
 
-    for _ in range(3):
+    for _ in range(5):
         assert asyncio.run(cycle()).values == {}
         now += 2 * MINUTE
-    assert calls == [(3, False)] * 3
+    assert calls == [(3, False)] * 5
 
     # Not read until 30 min after the last failure
     calls.clear()
@@ -104,7 +104,7 @@ def test_reading_of_an_unreachable_device(monkeypatch):
     assert calls == []
     now += 30 * MINUTE
     asyncio.run(cycle())
-    assert calls == [(0, True)]
+    assert calls == [(3, True)]
 
     # Back to normal reading
     reachable = True

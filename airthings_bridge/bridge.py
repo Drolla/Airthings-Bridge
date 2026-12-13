@@ -28,7 +28,7 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
-UNREACHABLE_AFTER = 3  # Failed readings in a row
+UNREACHABLE_AFTER = 5  # Failed readings in a row
 UNREACHABLE_READ_INTERVAL = 30 * 60  # Seconds
 UNREACHABLE_REMINDER_INTERVAL = 24 * 3600  # Seconds
 
@@ -38,8 +38,8 @@ class Availability:
 
     A device is unreachable after UNREACHABLE_AFTER failed readings in a row,
     e.g. with an empty battery. It's then read only every
-    UNREACHABLE_READ_INTERVAL seconds, with a single attempt. Its failures are
-    logged as debug messages, with a daily reminder.
+    UNREACHABLE_READ_INTERVAL seconds. Its failures are logged as debug
+    messages, with a daily reminder.
     """
 
     def __init__(self, name: str):
@@ -269,11 +269,9 @@ class Bridge:
         if not availability.due(time.time()):
             return Reading(device.name, {})
         logger.debug("Reading sensor data for device %s", device.name)
-        # An unreachable device gets a single attempt, without warnings
-        unreachable = availability.unreachable
         try:
-            values = await device.read(0 if unreachable else self.config.retries,
-                                       self.config.retry_delay, quiet=unreachable)
+            values = await device.read(self.config.retries, self.config.retry_delay,
+                                       quiet=availability.unreachable)
         except DeviceError as err:
             availability.failed(err, time.time())
             return Reading(device.name, {})
