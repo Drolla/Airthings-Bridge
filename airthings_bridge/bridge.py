@@ -39,6 +39,7 @@ class Bridge:
         self.matter: MatterBridge | None = None
         self.web_server: WebServer | None = None
         self._consumers: list[Consumer] = []
+        self._consumers_started = asyncio.Event()
         self._stopping = asyncio.Event()
 
         self.devices: list[AirthingsDevice | EmulatedDevice] = []
@@ -81,8 +82,11 @@ class Bridge:
         poll = stopping = None
         try:
             await self._start()
+            # The devices are read while the consumers start (the Matter
+            # process takes a while on a Raspberry Pi)
             logger.info("Start polling the devices")
             poll = asyncio.create_task(self._poll())
+            await self._start_consumers()
             stopping = asyncio.create_task(self._stopping.wait())
             await asyncio.wait({poll, stopping}, return_when=asyncio.FIRST_COMPLETED)
             if poll.done():
@@ -133,8 +137,6 @@ class Bridge:
                 config.matter, [(d.serial, d.name, self.model(d)) for d in self.devices])
             self._consumers.append(self.matter)
 
-        # The web UI is available while the consumers start (the Matter process
-        # takes a while on a Raspberry Pi)
         if config.port is not None:
             if config.developer:
                 logger.warning("Developer mode is enabled: The /eval HTTP request "
@@ -146,6 +148,7 @@ class Bridge:
             await self.web_server.start()
             logger.info("HTTP/Web server listening on port %s", self.web_server.port)
 
+    async def _start_consumers(self) -> None:
         started = []
         try:
             for consumer in self._consumers:
@@ -153,6 +156,7 @@ class Bridge:
                 started.append(consumer)
         finally:
             self._consumers = started
+        self._consumers_started.set()
 
     async def _stop(self) -> None:
         if self.web_server is not None:
@@ -179,6 +183,7 @@ class Bridge:
                 self.live.update(reading)
                 readings.append(reading)
             cycle = Cycle(cycle_time, tuple(readings))
+            await self._consumers_started.wait()
             for consumer in self._consumers:
                 try:
                     await consumer.handle(cycle)
