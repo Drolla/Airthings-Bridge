@@ -38,7 +38,17 @@ The bridge runs with Python 3.11 or later, as systemd service.
 
 ## Quick start
 
-To try the bridge, as member of the `bluetooth` group:
+On a Raspberry Pi with Raspberry Pi OS, prepare Bluetooth (log in again
+after adding yourself to the `bluetooth` group):
+
+```
+sudo apt install -y python3-venv git
+sudo rfkill unblock bluetooth
+sudo usermod -aG bluetooth $USER
+```
+
+Install the bridge, find your devices, and run it with a serial number
+listed by `scan`:
 
 ```
 git clone https://github.com/Drolla/Airthings-Bridge.git
@@ -49,17 +59,15 @@ python3 -m venv .venv
 .venv/bin/airthings-bridge "2930123456, office" --port 8080 --csv office.csv
 ```
 
-Then open http://\<Raspberry Pi address\>:8080 in a browser. The
+`"2930123456, office"` is the serial number of a device, followed by an
+optional name used in the web UI, the CSV file, MQTT and Matter. Several
+devices are given as several arguments.
+
+Then open http://\<Raspberry Pi address\>:8080.
+
 [Installation](docs/installation.md) explains the permanent installation as
-service.
-
-Normal users can't open ports below 1024. To use port 80 (the default in the
-[configuration example](airthings_bridge.yaml)), allow it until the next
-reboot:
-
-```
-sudo sysctl net.ipv4.ip_unprivileged_port_start=80
-```
+a service, with a configuration file for several devices, mail alerts, MQTT,
+Matter, logging, etc. (see [Configuration](docs/configuration.md)).
 
 ## Documentation
 
