@@ -198,6 +198,13 @@ longer logged.
 * Check IPv6 and the network, see [Network](#network). The phone and the hub
   of the controller have to be in the same network as the Raspberry Pi.
 
+### Pairing fails with `peer-ack-missing`
+
+The bridge was scanning for a device it couldn't find while the controller
+paired. The Bluetooth scanning can disturb the Wi-Fi of the Raspberry Pi,
+which uses the same radio. Remove unreachable devices from `sn`, or wait
+until all devices have been read without errors, and pair again.
+
 ### The controller shows the bridge as offline
 
 * After a restart of the bridge, the hub of the controller reconnects within
