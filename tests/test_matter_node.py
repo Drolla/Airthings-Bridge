@@ -8,6 +8,8 @@ import asyncio
 import logging
 import os
 import shutil
+import signal
+import sys
 
 import pytest
 
@@ -41,3 +43,25 @@ def test_bridge_process(tmp_path, caplog):
     assert not [r for r in caplog.records if r.levelno >= logging.ERROR]
     assert not any("Restart" in m for m in messages)
     assert (tmp_path / "airthings-bridge").is_dir()
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="SIGTERM requires POSIX")
+def test_signal_doesnt_stop_the_process(tmp_path, caplog):
+    # systemd sends SIGTERM to all processes of the service. The Python side
+    # stops the process, which closes its storage.
+    caplog.set_level(logging.INFO, logger=matter.logger.name)
+    config = build_config({
+        "sn": ["2930123456, office"], "emulation": True, "period": 1,
+        "matter": {"storage": str(tmp_path), "port": 5598, "node": NODE}})
+
+    async def run():
+        bridge = Bridge(config)
+        loop = asyncio.get_running_loop()
+        loop.call_later(3, lambda: bridge.matter._process.send_signal(signal.SIGTERM))
+        loop.call_later(5, bridge.stop)
+        await bridge.run()
+
+    asyncio.run(run())
+    messages = [r.getMessage() for r in caplog.records]
+    assert not any("Shutting down" in m or "not closed" in m for m in messages)
+    assert not any("Restart" in m for m in messages)

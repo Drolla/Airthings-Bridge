@@ -19,7 +19,9 @@ import { createInterface } from "node:readline";
 for (const method of ["log", "info", "debug", "warn"]) console[method] = console.error;
 
 // The Python side stops the process, also if the signals reach the whole
-// process group (Ctrl+C) or control group (systemd)
+// process group (Ctrl+C) or control group (systemd). matter.js's own signal
+// handling is disabled in init(): it would shut the node down in parallel, and
+// the process would exit without closing the storage.
 for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => {});
 
 const { Endpoint, Environment, Logger, ServerNode, StorageService, VendorId } =
@@ -93,6 +95,7 @@ async function init({ storage, port, version, versionNumber, passcode, discrimin
     Logger.format = "plain";
     Logger.level = logLevel;
     Environment.default.vars.set("storage.path", storage);
+    Environment.default.vars.set("runtime.signals", false);
     const pairing = await pairingData(passcode, discriminator);
 
     server = await ServerNode.create({
