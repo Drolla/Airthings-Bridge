@@ -165,17 +165,20 @@ class AirthingsDevice(ABC):
         """Return the keys of all values the device provides."""
         return cls.SENSOR_KEYS + cls.STATUS_KEYS
 
-    async def read(self, retries: int = 3, retry_delay: float = 1.0) -> Values:
+    async def read(self, retries: int = 3, retry_delay: float = 1.0,
+                   quiet: bool = False) -> Values:
         """Connect to the device and read its values.
 
+        quiet logs the failed attempts as debug messages instead of warnings.
         Raises DeviceError if all attempts failed.
         """
         for attempt in range(1, retries + 2):
             try:
                 return await self._read_once()
             except Exception as err:  # The BLE backends raise various exception types
-                logger.warning("Failed to communicate with device %s (attempt %s of %s): %s",
-                               self.name, attempt, retries + 1, err)
+                logger.log(logging.DEBUG if quiet else logging.WARNING,
+                           "Failed to communicate with device %s (attempt %s of %s): %s",
+                           self.name, attempt, retries + 1, err)
                 logger.debug("Stack trace:", exc_info=True)
                 # The address may have changed or not be known by the OS anymore
                 AirthingsDevice._addresses.pop(self.serial, None)

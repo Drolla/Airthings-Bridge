@@ -39,6 +39,19 @@ Without a stable communication, it doesn't make sense to run the bridge.
 Frequent root causes are a disabled Bluetooth interface, a device out of
 range, or a wrong serial number.
 
+A device that couldn't be read 3 times in a row, e.g. with an empty battery,
+is unreachable. The bridge then reads it only every 30 minutes, with a single
+attempt, and logs its failures as debug messages. Warnings tell when the
+device became unreachable, once a day that it's still unreachable, and when
+it's reachable again:
+
+```
+[  ERROR] - Failed to communicate with device 2930016073/cellar_room_old
+[WARNING] - Device cellar_room_old unreachable since 2026-12-13 09:33: read every 30 min, failures logged as debug messages
+[WARNING] - Device cellar_room_old still unreachable since 2026-12-13 09:33
+[WARNING] - Device cellar_room_old reachable again after 1 d 2 h
+```
+
 ## Mail and MQTT
 
 Send a test mail with the SMTP server of the configuration file:
