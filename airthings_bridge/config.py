@@ -20,6 +20,7 @@ DEFAULT_PERIOD = 120
 DEFAULT_RETRIES = 3
 DEFAULT_RETRY_DELAY = 1.0
 DEFAULT_DATA_RETENTION = 31 * 24 * 3600
+LOG_LEVELS = ("DEBUG", "INFO", "WARNING", "ERROR")
 RADON_KEYS = ("radon_st", "radon_week", "radon_month", "radon_lt", "radon_year")
 MATTER_VALUES = ("pressure", "co2", "voc")  # Optional Matter values
 # Matter specification 5.1.7.1
@@ -113,6 +114,7 @@ class Config:
     data_retention: float = DEFAULT_DATA_RETENTION
     graph_decimations: tuple[tuple[float, int], ...] = ()
     log: str | dict[str, Any] | None = None  # Log file or logging.config dictionary
+    log_level: str | None = None  # Level of all bridge loggers, overriding the log config
     smtp: SmtpConfig | None = None
     alerts: tuple[AlertConfig, ...] = ()
     mqtt: MqttConfig | None = None
@@ -123,8 +125,8 @@ class Config:
 
 
 _KEYS = {"sn", "period", "retries", "retry_delay", "port", "csv", "data_retention",
-         "graph_decimations", "log", "smtp_server", "alerts", "mqtt", "matter", "emulation",
-         "developer"}
+         "graph_decimations", "log", "log_level", "smtp_server", "alerts", "mqtt", "matter",
+         "emulation", "developer"}
 
 
 def load_config(file: str | Path | None = None,
@@ -164,6 +166,12 @@ def build_config(data: dict[str, Any], file: Path | None = None) -> Config:
     log = data.get("log")
     if log is not None and not isinstance(log, str | dict):
         raise ConfigError("log: file name or logging configuration dictionary expected")
+    log_level = data.get("log_level")
+    if log_level is not None:
+        log_level = str(log_level).upper()
+        if log_level not in LOG_LEVELS:
+            raise ConfigError(f"log_level: One of {', '.join(LOG_LEVELS).lower()} expected, "
+                              f"got '{data['log_level']}'")
 
     return Config(
         devices=devices,
@@ -175,6 +183,7 @@ def build_config(data: dict[str, Any], file: Path | None = None) -> Config:
         data_retention=_number(data, "data_retention", DEFAULT_DATA_RETENTION, minimum=1),
         graph_decimations=decimations,
         log=log,
+        log_level=log_level,
         smtp=smtp,
         alerts=alerts,
         mqtt=_mqtt(data["mqtt"], {d.name for d in devices}) if data.get("mqtt") else None,

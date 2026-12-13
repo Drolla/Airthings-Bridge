@@ -53,6 +53,14 @@ def test_overrides_have_precedence(tmp_path):
     assert config.file == file
 
 
+def test_log_level(tmp_path):
+    file = tmp_path / "config.yaml"
+    file.write_text("sn: [2930123456]\nlog: bridge.log\nlog_level: info\n", encoding="utf-8")
+    assert load_config(file).log_level == "INFO"
+    assert load_config(file, {"log_level": "DEBUG"}).log_level == "DEBUG"
+    assert build_config({"sn": SN}).log_level is None
+
+
 def test_device_names():
     devices = build_config({"sn": SN + ["2930123458;cellar"]}).devices
     assert [d.name for d in devices] == ["office", "living", "cellar"]
@@ -68,6 +76,7 @@ def test_device_names():
     ({"sn": SN, "port": "http"}, "port"),
     ({"sn": SN, "port": 70000}, "port"),
     ({"sn": SN, "log": 3}, "log"),
+    ({"sn": SN, "log_level": "loud"}, "log_level"),
     ({"sn": SN, "smtp_server": {"port": 25}}, "smtp_server"),
     ({"sn": SN, "smtp_server": {"server": "s", "security": "x"}}, "security"),
     ({"sn": SN, "mqtt": {"host": "h"}}, "mqtt.publish"),

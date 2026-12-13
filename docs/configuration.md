@@ -53,6 +53,7 @@ settings. Overview:
 | `retry_delay`       | 1          | Time in seconds between the attempts                   |
 | `port`              | none       | HTTP port of the web UI                                |
 | `log`               | stdout     | Log file, or logging configuration (see [Debugging](debugging.md#logging)) |
+| `log_level`         | none       | Level of all bridge loggers: debug, info, warning or error (see [Debugging](debugging.md#logging)) |
 | `csv`               | none       | CSV file of the logged data                            |
 | `data_retention`    | 2678400    | Time in seconds the logged data is kept (31 days)      |
 | `graph_decimations` | none       | Reduction of the older data shown in the graphs        |
