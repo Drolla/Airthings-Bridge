@@ -33,6 +33,9 @@ All notable changes are documented in this file. The format follows
 - Matter storage not closed when the service is stopped (warning "Storage
   ... was not closed before process exit"): matter.js shut the Matter node
   down on SIGTERM by itself, in parallel with the bridge.
+- When the CSV file is reloaded, an incomplete last row or trailing NUL bytes
+  are cut off, and unreadable rows are skipped with a warning (logdb from
+  phc).
 
 ## [2.0.0] - 2026-11-22
 
