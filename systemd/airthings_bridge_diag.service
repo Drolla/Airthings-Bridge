@@ -1,0 +1,21 @@
+# Airthings Bridge diagnostics: logs the state of the system, the network and
+# the bridge to the journal, started by airthings_bridge_diag.timer.
+#
+# Installation: See section 'Diagnostics' of docs/debugging.md.
+
+[Unit]
+Description=Airthings Bridge diagnostics
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash /opt/airthings_bridge/systemd/airthings_bridge_diag.sh
+TimeoutStartSec=60
+
+# Unprivileged; the group video gives access to vcgencmd (throttling).
+User=airthings_bridge
+SupplementaryGroups=video
+
+# Log the line as notice, and drop systemd's info messages of each run.
+SyslogIdentifier=airthings_bridge_diag
+SyslogLevel=notice
+LogLevelMax=notice
