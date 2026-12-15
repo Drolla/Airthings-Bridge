@@ -68,7 +68,9 @@ settings. Overview:
 
 The measurements of all devices (see [Devices](devices.md)) are logged into
 the CSV file, which is reloaded after a restart. The column labels are
-`<device name>:<measurement>`.
+`<device name>:<measurement>`. After a power loss, an incomplete last row is
+cut off when the file is reloaded, and unreadable rows are skipped; both are
+logged as warnings.
 
 `graph_decimations` reduces the data that the web UI loads: data older than
 the age (in seconds) is averaged over the number of records (decimation
