@@ -1,0 +1,13 @@
+# Starts airthings_bridge_diag.service every 2 minutes.
+#
+# Installation: See section 'Diagnostics' of docs/debugging.md.
+
+[Unit]
+Description=Airthings Bridge diagnostics every 2 minutes
+
+[Timer]
+OnCalendar=*:0/2
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target

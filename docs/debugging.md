@@ -148,6 +148,47 @@ log:
         level: DEBUG
 ```
 
+## Diagnostics
+
+The diagnostics timer logs the state of the system, the network and the
+bridge every 2 minutes to the journal. After a failure, e.g. a Raspberry Pi
+that was no longer reachable, it shows what changed before:
+
+```
+up=1h20m load=0.00 mem=263/415M swap=61M temp=46.7C throttled=0x0 disk=18% route=wlan0 gw_ping=2.90ms wlan0=connected ap=EC:F4:51:E3:6F:F4 ch=11 rate=130M signal=-58dBm bt_powered=yes bridge=active restarts=0 cpu=75s rss_node=123M rss_bridge=31M
+```
+
+`throttled` is the output of `vcgencmd get_throttled` (e.g. under-voltage),
+`gw_ping` the ping time to the router, `cpu` the CPU time of the bridge
+service, and `rss_*` the memory used by its processes.
+
+Raspberry Pi OS keeps the journal only in memory, so it is lost at a reboot.
+Store it on the SD card, limit its size, and write it every minute:
+
+```
+sudo mkdir -p /etc/systemd/journald.conf.d
+printf "[Journal]\nStorage=persistent\nSystemMaxUse=100M\nSyncIntervalSec=1m\n" | sudo tee /etc/systemd/journald.conf.d/50-persistent-storage.conf
+sudo systemctl restart systemd-journald
+```
+
+Install and start the timer:
+
+```
+sudo cp /opt/airthings_bridge/systemd/airthings_bridge_diag.{service,timer} /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now airthings_bridge_diag.timer
+```
+
+Show the diagnostics of the current boot, or of the previous one after a
+reboot. The full journal of the previous boot also shows the Wi-Fi state
+changes (NetworkManager) and the kernel messages:
+
+```
+journalctl -t airthings_bridge_diag -b
+journalctl -t airthings_bridge_diag -b -1
+journalctl -b -1
+```
+
 ## Emulation and developer mode
 
 `--emulation` (or `emulation: True`) emulates the devices, which allows
