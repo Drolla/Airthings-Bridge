@@ -19,6 +19,18 @@ sudo rfkill unblock bluetooth
 sudo bluetoothctl power on
 ```
 
+On Wi-Fi, disable the Wi-Fi power saving, which is enabled by default: with
+it, the Raspberry Pi can become unreachable on the network while it keeps
+running. Show the name of the Wi-Fi connection, and disable power saving on
+it (effective after the next reboot):
+
+```
+nmcli -t -f NAME,TYPE connection show --active
+sudo nmcli connection modify "<connection name>" 802-11-wireless.powersave 2
+```
+
+An Ethernet connection, where available, is more reliable.
+
 The devices should run the latest firmware. Connect them once to the
 Airthings app to update it.
 
