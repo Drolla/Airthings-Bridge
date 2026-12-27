@@ -27,6 +27,7 @@ from airthings_bridge.readings import Cycle
 logger = logging.getLogger(__name__)
 
 JS_DIR = Path(__file__).resolve().parent.parent / "matter_js"
+PROC = Path("/proc")
 
 # Matter enumerations
 AIR_QUALITY_UNKNOWN, AIR_QUALITY_GOOD, AIR_QUALITY_FAIR, AIR_QUALITY_POOR = 0, 1, 2, 4
@@ -77,6 +78,44 @@ def _process_exists(pid: int) -> bool:
     return True
 
 
+def _lock_pid(pid_file: Path) -> int | None:
+    """Return the PID in a matter.pid file, which matter.js uses to lock a storage.
+
+    The file contains the PID and a token.
+    """
+    try:
+        return int(pid_file.read_text(encoding="utf-8").split()[0])
+    except (OSError, ValueError, IndexError):
+        return None
+
+
+def _lock_owner_exists(pid: int) -> bool:
+    """Return whether the PID of a lock is a running matter.js bridge process.
+
+    After a reboot, the PID may belong to any other process. Without /proc, any process counts.
+    """
+    if not PROC.is_dir():
+        return _process_exists(pid)
+    try:
+        cmdline = (PROC / str(pid) / "cmdline").read_bytes()
+    except OSError:
+        return False
+    return b"bridge.mjs" in cmdline
+
+
+def _remove_stale_locks(storage: Path) -> None:
+    """Delete the storage locks of matter.js bridge processes that don't run anymore.
+
+    matter.js keeps such a lock if its PID belongs to another process, e.g. after a reboot.
+    """
+    for pid_file in storage.glob("*/matter.pid"):
+        pid = _lock_pid(pid_file)
+        if pid is not None and not _lock_owner_exists(pid):
+            logger.warning("Removing the stale Matter storage lock of process %d", pid)
+            pid_file.unlink(missing_ok=True)
+            pid_file.with_name("matter.lock").unlink(missing_ok=True)
+
+
 def reset_storage(storage: Path) -> list[Path]:
     """Delete the Matter state (pairings, pairing code, identity) and return the deleted paths.
 
@@ -85,13 +124,9 @@ def reset_storage(storage: Path) -> list[Path]:
     if not storage.is_dir():
         return []
     entries = sorted(storage.iterdir())
-    # matter.js locks a storage with matter.pid, containing the PID and a token
     for pid_file in storage.glob("*/matter.pid"):
-        try:
-            pid = int(pid_file.read_text(encoding="utf-8").split()[0])
-        except (OSError, ValueError, IndexError):
-            continue
-        if _process_exists(pid):
+        pid = _lock_pid(pid_file)
+        if pid is not None and _process_exists(pid):
             raise BridgeError(f"The Matter storage is in use by process {pid}: Stop the bridge "
                               "first")
     for entry in entries:
@@ -326,6 +361,7 @@ class MatterBridge:
 
     async def _run_process(self) -> int | None:
         """Run the bridge process until it ends, and return its exit code."""
+        _remove_stale_locks(self._config.storage)
         try:
             process = await asyncio.create_subprocess_exec(
                 *self._command(), stdin=asyncio.subprocess.PIPE,

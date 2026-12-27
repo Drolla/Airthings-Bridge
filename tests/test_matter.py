@@ -269,6 +269,70 @@ def test_matter_js_not_installed(monkeypatch, tmp_path):
         asyncio.run(matter.MatterBridge(CONFIG, DEVICES).start())
 
 
+@pytest.fixture
+def proc(tmp_path, monkeypatch):
+    """Emulate /proc with the processes 4242 (matter.js bridge) and 4243 (another one)."""
+    proc = tmp_path / "proc"
+    for pid, cmdline in ((4242, b"node\0/opt/matter_js/bridge.mjs\0"),
+                         (4243, b"/usr/libexec/xdg-permission-store\0")):
+        (proc / str(pid)).mkdir(parents=True)
+        (proc / str(pid) / "cmdline").write_bytes(cmdline)
+    monkeypatch.setattr(matter, "PROC", proc)
+
+
+def make_lock(storage, name, pid_file):
+    directory = storage / name
+    directory.mkdir(parents=True)
+    (directory / "matter.pid").write_text(pid_file, encoding="utf-8")
+    (directory / "matter.lock").write_text("", encoding="utf-8")
+    return directory
+
+
+def test_lock_owner_exists(proc):
+    assert matter._lock_owner_exists(4242)
+    assert not matter._lock_owner_exists(4243)  # PID reused by another process
+    assert not matter._lock_owner_exists(4244)  # Process ended
+
+
+def test_lock_owner_exists_without_proc(tmp_path, monkeypatch):
+    monkeypatch.setattr(matter, "PROC", tmp_path / "no-proc")
+    monkeypatch.setattr(matter, "_process_exists", lambda pid: pid == 1)
+    assert matter._lock_owner_exists(1)
+    assert not matter._lock_owner_exists(2)
+
+
+def test_remove_stale_locks(proc, tmp_path, caplog):
+    caplog.set_level(logging.WARNING, logger=matter.logger.name)
+    storage = tmp_path / "matter"
+    locks = {name: make_lock(storage, name, pid_file) for name, pid_file in (
+        ("reused", "4243 token"), ("ended", "4244 token"), ("running", "4242 token"),
+        ("invalid", ""))}  # matter.js removes a lock without a valid PID itself
+    matter._remove_stale_locks(storage)
+    for name, kept in (("reused", False), ("ended", False), ("running", True), ("invalid", True)):
+        assert (locks[name] / "matter.pid").exists() == kept
+        assert (locks[name] / "matter.lock").exists() == kept
+    assert caplog.text.count("Removing the stale Matter storage lock") == 2
+
+
+def test_remove_stale_locks_without_storage(tmp_path):
+    matter._remove_stale_locks(tmp_path / "no-storage")
+
+
+def test_stale_lock_removed_at_start(fake_node, proc, tmp_path):
+    storage = tmp_path / "matter"
+    stale = make_lock(storage, "airthings-bridge", "4243 token")
+    running = make_lock(storage, "bridge", "4242 token")
+
+    async def run():
+        bridge = matter.MatterBridge(MatterConfig(storage), DEVICES)
+        await bridge.start()
+        await bridge.stop()
+
+    asyncio.run(run())
+    assert not (stale / "matter.pid").exists() and not (stale / "matter.lock").exists()
+    assert (running / "matter.pid").exists() and (running / "matter.lock").exists()
+
+
 def test_restart_after_crash(fake_node, monkeypatch, caplog):
     monkeypatch.setenv("FAKE_MODE", "crash")
 
