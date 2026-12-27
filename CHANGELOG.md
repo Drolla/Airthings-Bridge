@@ -42,6 +42,9 @@ All notable changes are documented in this file. The format follows
 - When the CSV file is reloaded, an incomplete last row or trailing NUL bytes
   are cut off, and unreadable rows are skipped with a warning (logdb from
   phc).
+- The storage lock of a Matter bridge process that doesn't run anymore is
+  removed before the process starts, also if its PID belongs to another
+  process.
 
 ## [2.0.0] - 2026-11-22
 
