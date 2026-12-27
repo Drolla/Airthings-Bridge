@@ -18,6 +18,9 @@ All notable changes are documented in this file. The format follows
 - Diagnostics timer (`systemd/airthings_bridge_diag.timer`), which logs the
   state of the system, the network and the bridge to the journal every 2
   minutes, see [Debugging](docs/debugging.md#diagnostics).
+- Wi-Fi watchdog (`systemd/airthings_bridge_wifi_watchdog.timer`), which
+  reconnects the Wi-Fi when the router is no longer reachable, see
+  [Debugging](docs/debugging.md#wi-fi-watchdog).
 
 ### Changed
 

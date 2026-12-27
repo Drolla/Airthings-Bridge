@@ -189,6 +189,36 @@ journalctl -t airthings_bridge_diag -b -1
 journalctl -b -1
 ```
 
+## Wi-Fi watchdog
+
+After a failed Wi-Fi handshake, NetworkManager asks for a new password. A
+Raspberry Pi without screen has nobody to answer, so NetworkManager gives up
+on the connection, and the Raspberry Pi stays offline until it is restarted.
+The bridge keeps running and logging, but it is not reachable.
+
+The Wi-Fi watchdog checks every 2 minutes (starting 5 minutes after the boot)
+whether the router, the default gateway, answers a ping. It is silent while
+the router answers. Otherwise it logs a warning, and acts:
+
+* after 2 failed checks in a row, it activates the Wi-Fi connection again;
+* after 5 failed checks in a row, it restarts NetworkManager.
+
+It repeats these actions every 5 failed checks until the router answers
+again, and then logs the recovery. Install it on a Raspberry Pi connected by
+Wi-Fi (it runs as root, to restart NetworkManager):
+
+```
+sudo cp /opt/airthings_bridge/systemd/airthings_bridge_wifi_watchdog.{service,timer} /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now airthings_bridge_wifi_watchdog.timer
+```
+
+Show the messages of the watchdog:
+
+```
+journalctl -t airthings_bridge_wifi_watchdog
+```
+
 ## Emulation and developer mode
 
 `--emulation` (or `emulation: True`) emulates the devices, which allows

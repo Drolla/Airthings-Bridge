@@ -1,0 +1,25 @@
+# Airthings Bridge Wi-Fi watchdog: reconnects the Wi-Fi when the router is no
+# longer reachable, started by airthings_bridge_wifi_watchdog.timer.
+#
+# Installation: See section 'Wi-Fi watchdog' of docs/debugging.md.
+
+[Unit]
+Description=Airthings Bridge Wi-Fi watchdog
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash /opt/airthings_bridge/systemd/airthings_bridge_wifi_watchdog.sh
+TimeoutStartSec=180
+
+# Root is required to restart NetworkManager. The failure counter is kept in
+# /run, across the runs and until the next boot.
+RuntimeDirectory=airthings_bridge_wifi_watchdog
+RuntimeDirectoryPreserve=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
+
+# Log only warnings and notices, without the start and finish messages of systemd.
+SyslogIdentifier=airthings_bridge_wifi_watchdog
+LogLevelMax=notice

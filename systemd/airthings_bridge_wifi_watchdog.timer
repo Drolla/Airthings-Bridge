@@ -1,0 +1,15 @@
+# Starts airthings_bridge_wifi_watchdog.service every 2 minutes, 5 minutes
+# after the boot.
+#
+# Installation: See section 'Wi-Fi watchdog' of docs/debugging.md.
+
+[Unit]
+Description=Airthings Bridge Wi-Fi watchdog every 2 minutes
+
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=2min
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target
